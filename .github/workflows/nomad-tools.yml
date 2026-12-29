@@ -1,0 +1,33 @@
+name: Nomad screenplay build tool preparation
+on:
+  push:
+    branches: [nomad-screenplay-experiment-20261228]
+    paths: [.github/workflows/nomad-tools.yml]
+permissions:
+  contents: read
+jobs:
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Collect Android compiler tools and official plugin SDK source
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' >/tmp/sdk-install.log 2>&1
+          mkdir -p out/android/lib out/plugin
+          cp "$ANDROID_HOME/platforms/android-35/android.jar" out/android/
+          cp "$ANDROID_HOME/build-tools/35.0.0/"{aapt,aapt2,zipalign} out/android/
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/"{d8.jar,apksigner.jar} out/android/lib/
+          [ ! -d "$ANDROID_HOME/build-tools/35.0.0/lib64" ] || cp -R "$ANDROID_HOME/build-tools/35.0.0/lib64" out/android/
+          cd out/plugin
+          npm pack sn-plugin-lib
+          npm pack @supernote-plugin/sn-plugin-template
+          npm view sn-plugin-lib version > sdk-version.txt
+          cd ../..
+          find out -type f -print0 | sort -z | xargs -0 sha256sum > out/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nomad-compiler-tools
+          path: out
+          retention-days: 2
