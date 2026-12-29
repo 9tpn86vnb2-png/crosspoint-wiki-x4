@@ -10,11 +10,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
       - name: Collect Android compiler tools and official plugin SDK source
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' >/tmp/sdk-install.log 2>&1
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
           mkdir -p out/android/lib out/plugin
           cp "$ANDROID_HOME/platforms/android-35/android.jar" out/android/
           cp "$ANDROID_HOME/build-tools/35.0.0/"{aapt,aapt2,zipalign} out/android/
@@ -25,7 +30,7 @@ jobs:
           npm pack @supernote-plugin/sn-plugin-template
           npm view sn-plugin-lib version > sdk-version.txt
           cd ../..
-          find out -type f -print0 | sort -z | xargs -0 sha256sum > out/SHA256SUMS.txt
+          find out -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > out/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: nomad-compiler-tools
