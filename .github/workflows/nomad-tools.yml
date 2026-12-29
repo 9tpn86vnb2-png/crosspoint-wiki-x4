@@ -10,26 +10,24 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v3
-      - name: Collect Android compiler tools and official plugin SDK source
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
+      - name: Collect Android compiler tools
         shell: bash
         run: |
           set -euo pipefail
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-          mkdir -p out/android/lib out/plugin
+          mkdir -p out/android/lib
           cp "$ANDROID_HOME/platforms/android-35/android.jar" out/android/
           cp "$ANDROID_HOME/build-tools/35.0.0/"{aapt,aapt2,zipalign} out/android/
           cp "$ANDROID_HOME/build-tools/35.0.0/lib/"{d8.jar,apksigner.jar} out/android/lib/
           [ ! -d "$ANDROID_HOME/build-tools/35.0.0/lib64" ] || cp -R "$ANDROID_HOME/build-tools/35.0.0/lib64" out/android/
-          cd out/plugin
-          npm pack sn-plugin-lib
-          npm pack @supernote-plugin/sn-plugin-template
-          npm view sn-plugin-lib version > sdk-version.txt
-          cd ../..
           find out -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > out/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
