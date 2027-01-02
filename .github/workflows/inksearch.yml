@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -17,18 +17,22 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
       - name: Get pinned Supernote template
         run: |
           mkdir -p template logs dist
           npm pack @supernote-plugin/sn-plugin-template@1.0.13 --pack-destination template
           tar -xzf template/supernote-plugin-sn-plugin-template-1.0.13.tgz -C template
           python3 scripts/prepare.py template/package/template device
+          python3 scripts/finish_prepare.py
       - name: Run host safety tests
         run: |
           set -o pipefail
           node --test tests/*.test.cjs 2>&1 | tee logs/host-tests.log
           python3 scripts/source_checks.py | tee logs/source-checks.log
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
       - name: Install Android SDK components
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.1.12297006'
       - name: Install pinned application dependencies
@@ -53,6 +57,7 @@ jobs:
           mkdir -p dist/logs
           cp logs/* dist/logs/ 2>/dev/null || true
           cp README.md dist/START-HERE.md
+          cp LICENSE dist/LICENSE
           cp -R source tests scripts dist/
           test ! -f device/package-lock.json || cp device/package-lock.json dist/
           cd dist
