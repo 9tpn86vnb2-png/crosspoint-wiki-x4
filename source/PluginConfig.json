@@ -1,0 +1,11 @@
+{
+  "name": "InkSearch",
+  "pluginKey": "InkSearch",
+  "pluginID": "inksearchnomad001",
+  "iconPath": "assets/inksearch.png",
+  "desc": "Paged online image search and note import. Experimental; back up notes before testing.",
+  "versionCode": "1",
+  "versionName": "0.1.0",
+  "jsMainPath": "index",
+  "uses-permissions": ["plugin.permission.INTERNET", "plugin.permission.FILE:READ", "plugin.permission.FILE:WRITE"]
+}

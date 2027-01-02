@@ -7,24 +7,59 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Collect official SDK and template
-        run: |
-          mkdir -p collected
-          cd collected
-          npm pack sn-plugin-lib
-          npm pack @supernote-plugin/sn-plugin-template
-          npm view sn-plugin-lib --json > sdk-metadata.json
-          npm view @supernote-plugin/sn-plugin-template --json > template-metadata.json
-          for f in *.tgz; do mkdir -p "${f%.tgz}"; tar -xzf "$f" -C "${f%.tgz}"; done
-          sha256sum *.tgz > SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/setup-java@v4
         with:
-          name: inksearch-sdk-reference
-          path: collected/
-          retention-days: 7
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Get pinned Supernote template
+        run: |
+          mkdir -p template logs dist
+          npm pack @supernote-plugin/sn-plugin-template@1.0.13 --pack-destination template
+          tar -xzf template/supernote-plugin-sn-plugin-template-1.0.13.tgz -C template
+          python3 scripts/prepare.py template/package/template device
+      - name: Run host safety tests
+        run: |
+          set -o pipefail
+          node --test tests/*.test.cjs 2>&1 | tee logs/host-tests.log
+          python3 scripts/source_checks.py | tee logs/source-checks.log
+      - name: Install Android SDK components
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.1.12297006'
+      - name: Install pinned application dependencies
+        working-directory: device
+        run: npm install --no-audit --no-fund
+      - name: Compile Java module and React Native plugin
+        working-directory: device
+        env:
+          CI: '1'
+          GRADLE_OPTS: '-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2 -Xmx3g'
+        run: |
+          set -o pipefail
+          bash buildPlugin.sh 2>&1 | tee ../logs/build.log
+      - name: Verify and package
+        run: python3 scripts/package.py
+      - name: Check public search endpoints
+        if: always()
+        run: python3 scripts/network_smoke.py
+      - name: Keep logs and exact source
+        if: always()
+        run: |
+          mkdir -p dist/logs
+          cp logs/* dist/logs/ 2>/dev/null || true
+          cp README.md dist/START-HERE.md
+          cp -R source tests scripts dist/
+          test ! -f device/package-lock.json || cp device/package-lock.json dist/
+          cd dist
+          find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: InkSearch-0.1.0-experimental
+          path: dist/
+          retention-days: 30
