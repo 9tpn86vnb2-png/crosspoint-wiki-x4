@@ -1,0 +1,30 @@
+name: InkSearch plugin build
+on:
+  push:
+    branches: [supernote-inksearch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Collect official SDK and template
+        run: |
+          mkdir -p collected
+          cd collected
+          npm pack sn-plugin-lib
+          npm pack @supernote-plugin/sn-plugin-template
+          npm view sn-plugin-lib --json > sdk-metadata.json
+          npm view @supernote-plugin/sn-plugin-template --json > template-metadata.json
+          for f in *.tgz; do mkdir -p "${f%.tgz}"; tar -xzf "$f" -C "${f%.tgz}"; done
+          sha256sum *.tgz > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inksearch-sdk-reference
+          path: collected/
+          retention-days: 7
